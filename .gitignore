@@ -1,0 +1,10 @@
+﻿backend/venv/
+backend/__pycache__/
+backend/*.pyc
+backend/.env
+backend/data/
+backend/*.db
+
+documind-ai/node_modules/
+documind-ai/dist/
+documind-ai/.env
