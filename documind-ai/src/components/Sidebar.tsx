@@ -22,7 +22,7 @@ export default function Sidebar({
   onCompare,
 }: Props) {
   return (
-    <aside className="w-[260px] flex-shrink-0 border-r border-outline-variant bg-surface flex flex-col p-stack-md gap-stack-md">
+    <aside className="w-[260px] h-full flex-shrink-0 border-r border-outline-variant bg-surface flex flex-col p-stack-md gap-stack-md">
       <div className="flex items-center gap-3 px-2 mb-2">
         <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
           <span className="material-symbols-outlined text-white text-[18px]">psychology</span>
@@ -49,7 +49,7 @@ export default function Sidebar({
         Compare Selected
       </button>
 
-      <div className="flex-1 overflow-y-auto flex flex-col gap-stack-sm">
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-stack-sm">
         <h3 className="font-label-md text-on-surface-variant px-1 mt-2">Documents</h3>
 
         {documents.length === 0 && (

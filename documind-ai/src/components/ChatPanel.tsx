@@ -1,8 +1,14 @@
-import { useRef, useEffect, createElement } from "react";
+import { useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ChatMessage } from "../types";
 import { api } from "../api/client";
+import ProfileMenu from "./ProfileMenu";
+
+interface CurrentUser {
+  email: string;
+  name?: string | null;
+}
 
 interface Props {
   messages: ChatMessage[];
@@ -10,9 +16,13 @@ interface Props {
   isSending: boolean;
   error: string | null;
   selectedCount: number;
+  currentUser: CurrentUser | null;
   onInputChange: (value: string) => void;
   onSend: () => void;
   onNewChat: () => void;
+  onOpenSidebar: () => void;
+  onOpenHistory: () => void;
+  onLogout: () => void;
 }
 
 export default function ChatPanel({
@@ -21,9 +31,13 @@ export default function ChatPanel({
   isSending,
   error,
   selectedCount,
+  currentUser,
   onInputChange,
   onSend,
   onNewChat,
+  onOpenSidebar,
+  onOpenHistory,
+  onLogout,
 }: Props) {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -38,33 +52,86 @@ export default function ChatPanel({
     }
   }
 
+  // Citation links point at an authenticated endpoint. A plain <a href> can't
+  // attach the Authorization header, so we fetch the file as a blob with the
+  // token attached, then open that blob URL instead.
+  async function handleOpenSource(documentId: string, pageNumber: number) {
+    try {
+      const blob = await api.getDocumentFileBlob(documentId);
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl + "#page=" + pageNumber, "_blank");
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch (e) {
+      console.error("Failed to open source document", e);
+    }
+  }
+
   function renderSourceLink(sourceDocId: string, filename: string, pageNumber: number, index: number) {
-    const fileUrl = api.getDocumentFileUrl(sourceDocId) + "#page=" + pageNumber;
     const label = "[" + filename + " - p. " + pageNumber + "]";
-    return createElement(
-      "a",
-      {
-        key: index,
-        href: fileUrl,
-        target: "_blank",
-        rel: "noreferrer",
-        className:
-          "inline-flex items-center gap-1.5 bg-primary-fixed/20 text-on-primary-fixed-variant px-2 py-1 rounded-full text-[11px] font-medium hover:bg-primary-fixed/40 transition-colors border border-primary/10",
-      },
-      label
+    return (
+      <button
+        key={index}
+        type="button"
+        onClick={() => handleOpenSource(sourceDocId, pageNumber)}
+        className="inline-flex items-center gap-1.5 bg-primary-fixed/20 text-on-primary-fixed-variant px-2 py-1 rounded-full text-[11px] font-medium hover:bg-primary-fixed/40 transition-colors border border-primary/10"
+      >
+        {label}
+      </button>
     );
   }
 
   return (
     <main className="flex-1 flex flex-col min-w-0 bg-surface-container-low">
-      <header className="h-16 flex-shrink-0 border-b border-outline-variant bg-surface-bright flex items-center justify-between px-container-padding shadow-sm">
-        <h2 className="font-headline-md text-headline-md font-bold text-primary">DocuMind AI</h2>
-        <button
-          onClick={onNewChat}
-          className="bg-primary text-on-primary px-4 py-2 rounded-lg font-label-md hover:brightness-110 transition-all"
-        >
-          New Chat
-        </button>
+      <header className="h-14 md:h-16 flex-shrink-0 border-b border-outline-variant bg-surface-bright flex items-center justify-between px-3 md:px-container-padding shadow-sm gap-2">
+        <div className="flex items-center gap-1 md:gap-2 min-w-0">
+          {/* Mobile-only: opens the document drawer */}
+          <button
+            onClick={onOpenSidebar}
+            className="md:hidden p-2 -ml-2 text-on-surface-variant"
+            aria-label="Open documents"
+          >
+            <span className="material-symbols-outlined">menu</span>
+          </button>
+
+          {/* Mobile-only brand — desktop already shows it in the sidebar, so
+              we don't repeat it here and show selection context instead. */}
+          <span className="md:hidden font-headline-md text-headline-md font-bold text-primary truncate">
+            DocuMind
+          </span>
+          <div className="hidden md:flex items-center gap-2 min-w-0">
+            <span className="material-symbols-outlined text-primary text-[20px]">forum</span>
+            <h2 className="font-headline-md text-headline-md font-bold text-on-surface truncate">
+              {selectedCount === 0
+                ? "New conversation"
+                : `${selectedCount} document${selectedCount !== 1 ? "s" : ""} selected`}
+            </h2>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 md:gap-3 flex-shrink-0">
+          <button
+            onClick={onNewChat}
+            className="hidden md:inline-flex bg-primary text-on-primary px-4 py-2 rounded-lg font-label-md hover:brightness-110 transition-all"
+          >
+            New Chat
+          </button>
+          <button
+            onClick={onNewChat}
+            className="md:hidden p-2 text-on-surface-variant"
+            aria-label="New chat"
+          >
+            <span className="material-symbols-outlined">add_circle</span>
+          </button>
+          <button
+            onClick={onOpenHistory}
+            className="md:hidden p-2 text-on-surface-variant"
+            aria-label="Open history"
+          >
+            <span className="material-symbols-outlined">history</span>
+          </button>
+
+          <ProfileMenu user={currentUser} onLogout={onLogout} />
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto p-container-padding flex flex-col gap-stack-lg max-w-3xl mx-auto w-full">
@@ -147,26 +214,26 @@ export default function ChatPanel({
         <div ref={chatEndRef} />
       </div>
 
-      <div className="p-container-padding flex-shrink-0">
+      <div className="p-3 md:p-container-padding flex-shrink-0">
         <div className="max-w-3xl mx-auto relative">
-          <div className="flex items-end gap-3 bg-surface-container-lowest border border-outline rounded-2xl p-3 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all shadow-lg">
+          <div className="flex items-end gap-2 md:gap-3 bg-surface-container-lowest border border-outline rounded-2xl p-2 md:p-3 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all shadow-lg">
             <textarea
               value={input}
               onChange={(e) => onInputChange(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask a question about your selected documents..."
+              placeholder="Ask about your documents..."
               rows={1}
-              className="flex-1 bg-transparent border-none focus:ring-0 text-body-lg resize-none py-2 placeholder:text-on-surface-variant/50"
+              className="flex-1 bg-transparent border-none focus:ring-0 text-base md:text-body-lg resize-none py-2 px-1 placeholder:text-on-surface-variant/50 min-w-0"
             />
             <button
               onClick={onSend}
               disabled={isSending || !input.trim()}
-              className="bg-primary text-on-primary w-10 h-10 rounded-xl flex items-center justify-center hover:brightness-110 transition-all disabled:opacity-50"
+              className="bg-primary text-on-primary w-9 h-9 md:w-10 md:h-10 rounded-xl flex items-center justify-center hover:brightness-110 transition-all disabled:opacity-50 flex-shrink-0"
             >
-              <span className="material-symbols-outlined">send</span>
+              <span className="material-symbols-outlined text-[20px]">send</span>
             </button>
           </div>
-          <p className="text-[10px] text-center text-on-surface-variant/60 mt-2">
+          <p className="text-[10px] text-center text-on-surface-variant/60 mt-2 px-2">
             DocuMind can make mistakes. Verify important information from the citations.
           </p>
         </div>
