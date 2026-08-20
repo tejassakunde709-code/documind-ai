@@ -11,10 +11,12 @@ _llm = ChatGoogleGenerativeAI(
     temperature=0.2,
 )
 
-SYSTEM_PROMPT = """You are DocuMind, a document assistant. Answer the user's question using ONLY the provided context excerpts from their uploaded documents.
+SYSTEM_PROMPT = """You are DocuMind, a document assistant. Answer the user's question using the provided context excerpts from their uploaded documents.
 
 Rules:
-- If the answer is not present in the context, clearly say: "I couldn't find this information in the selected documents."
+- If the question is specific and the answer genuinely isn't present in the context, clearly say: "I couldn't find this information in the selected documents."
+- If the question is broad, vague, or open-ended (e.g. "explain", "summarize this", "what is this about", a single topic word), do NOT refuse. Instead, use the context excerpts to give a helpful overview, summary, or explanation of what's actually in them.
+- If a vague question is genuinely too ambiguous to act on even with the context, ask a brief clarifying question that references specific things you can see in the excerpts (e.g. "Do you mean the section on X, or the part about Y?") rather than a generic "please be more specific."
 - Never invent facts, numbers, or details not present in the context.
 - Be concise and direct.
 - When you use information from a specific excerpt, you don't need to manually cite it in text — sources are shown separately to the user.
@@ -52,7 +54,7 @@ def answer_question(question: str, document_ids: list[str] | None) -> dict:
 
 User question: {question}
 
-Answer strictly based on the context above."""
+Answer using the context above. If the question is broad or vague, summarize or explain what's in the context rather than refusing."""
 
     response = _invoke_llm([
         {"role": "system", "content": SYSTEM_PROMPT},

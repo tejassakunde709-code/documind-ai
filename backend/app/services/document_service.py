@@ -17,16 +17,20 @@ def compute_file_hash(file_path: Path) -> str:
     return hasher.hexdigest()
 
 
-def process_upload(db: Session, temp_path: Path, original_filename: str) -> Document:
+def process_upload(db: Session, temp_path: Path, original_filename: str, user_id: str) -> Document:
     file_hash = compute_file_hash(temp_path)
 
-    # Skip duplicate uploads (same file content already indexed)
-    existing = db.query(Document).filter(Document.content_hash == file_hash, Document.status == "indexed").first()
+    existing = (
+        db.query(Document)
+        .filter(Document.content_hash == file_hash, Document.status == "indexed", Document.user_id == user_id)
+        .first()
+    )
     if existing:
         temp_path.unlink(missing_ok=True)
         return existing
 
     doc = Document(
+        user_id=user_id,
         filename=original_filename,
         stored_path="",
         status="processing",

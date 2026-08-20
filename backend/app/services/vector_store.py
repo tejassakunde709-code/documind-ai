@@ -79,8 +79,35 @@ def delete_document_vectors(document_id: str):
     _collection.delete(where={"document_id": document_id})
 
 
+def _parse_query_results(results) -> list[dict]:
+    output = []
+    if results["ids"] and results["ids"][0]:
+        for i in range(len(results["ids"][0])):
+            output.append({
+                "text": results["documents"][0][i],
+                "filename": results["metadatas"][0][i]["filename"],
+                "page_number": results["metadatas"][0][i]["page_number"],
+                "document_id": results["metadatas"][0][i]["document_id"],
+                "distance": results["distances"][0][i] if results.get("distances") else None,
+            })
+    return output
+
+
 def query_chunks(query: str, document_ids: list[str] | None, top_k: int = 6) -> list[dict]:
-    """Retrieves the most relevant chunks, optionally scoped to specific documents."""
+    """Retrieves the most relevant chunks, optionally scoped to specific documents.
+
+    When more than one document is selected, retrieval is balanced per document
+    so every selected document is guaranteed to contribute at least one chunk.
+    Without this, a single global top-k search lets a vague query (e.g. "explain")
+    get pulled entirely toward whichever 1-2 documents happen to embed closest
+    to the literal query text, starving the rest of the selection.
+    """
+    if document_ids and len(document_ids) > 1:
+        return _query_chunks_balanced(query, document_ids, top_k)
+    return _query_chunks_global(query, document_ids, top_k)
+
+
+def _query_chunks_global(query: str, document_ids: list[str] | None, top_k: int) -> list[dict]:
     query_vector = _embed_query_with_retry(query)
 
     where_filter = None
@@ -93,14 +120,49 @@ def query_chunks(query: str, document_ids: list[str] | None, top_k: int = 6) -> 
         where=where_filter,
     )
 
-    output = []
-    if results["ids"] and results["ids"][0]:
-        for i in range(len(results["ids"][0])):
-            output.append({
-                "text": results["documents"][0][i],
-                "filename": results["metadatas"][0][i]["filename"],
-                "page_number": results["metadatas"][0][i]["page_number"],
-                "document_id": results["metadatas"][0][i]["document_id"],
-                "distance": results["distances"][0][i] if results.get("distances") else None,
-            })
-    return output
+    return _parse_query_results(results)
+
+
+def _query_chunks_balanced(query: str, document_ids: list[str], top_k: int) -> list[dict]:
+    """Queries each selected document separately and merges results, so every
+    document contributes at least one chunk regardless of how the query text
+    happens to embed. Remaining slots (beyond one per document) are filled by
+    overall relevance across the combined pool."""
+    per_doc_k = max(1, -(-top_k // len(document_ids)))  # ceil division
+    query_vector = _embed_query_with_retry(query)
+
+    pooled: list[dict] = []
+    for doc_id in document_ids:
+        results = _collection.query(
+            query_embeddings=[query_vector],
+            n_results=per_doc_k,
+            where={"document_id": doc_id},
+        )
+        pooled.extend(_parse_query_results(results))
+
+    pooled.sort(key=lambda c: c["distance"] if c["distance"] is not None else float("inf"))
+
+    kept: list[dict] = []
+    kept_ids = set()
+
+    # First pass: guarantee at least one chunk per selected document
+    for doc_id in document_ids:
+        best = next((c for c in pooled if c["document_id"] == doc_id), None)
+        if best:
+            chunk_key = (best["document_id"], best["page_number"], best["text"])
+            if chunk_key not in kept_ids:
+                kept.append(best)
+                kept_ids.add(chunk_key)
+
+    # Second pass: fill any remaining slots with the next-best chunks overall
+    target_size = max(top_k, len(document_ids))
+    for c in pooled:
+        if len(kept) >= target_size:
+            break
+        chunk_key = (c["document_id"], c["page_number"], c["text"])
+        if chunk_key in kept_ids:
+            continue
+        kept.append(c)
+        kept_ids.add(chunk_key)
+
+    return kept

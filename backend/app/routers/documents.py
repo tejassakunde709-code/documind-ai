@@ -1,5 +1,4 @@
 import tempfile
-import shutil
 from pathlib import Path
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -7,12 +6,13 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.db.models import Document
+from app.db.models import Document, User
 from app.schemas.document import DocumentOut, DocumentUploadResult
 from app.services.document_service import process_upload, delete_document
 from app.services.summary_service import summarize_document
 from app.services.compare_service import compare_documents
 from app.config import MAX_FILE_SIZE_MB, ALLOWED_CONTENT_TYPES
+from app.dependencies import get_current_user
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -23,7 +23,11 @@ class CompareRequest(BaseModel):
 
 
 @router.post("/upload", response_model=DocumentUploadResult)
-async def upload_documents(files: list[UploadFile] = File(...), db: Session = Depends(get_db)):
+async def upload_documents(
+    files: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     results = []
     errors = []
 
@@ -33,8 +37,9 @@ async def upload_documents(files: list[UploadFile] = File(...), db: Session = De
             continue
 
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
-            shutil.copyfileobj(file.file, tmp)
             tmp_path = Path(tmp.name)
+            while chunk := await file.read(1024 * 1024):
+                tmp.write(chunk)
 
         size_mb = tmp_path.stat().st_size / (1024 * 1024)
         if size_mb > MAX_FILE_SIZE_MB:
@@ -43,7 +48,7 @@ async def upload_documents(files: list[UploadFile] = File(...), db: Session = De
             continue
 
         try:
-            doc = process_upload(db, tmp_path, file.filename)
+            doc = process_upload(db, tmp_path, file.filename, current_user.id)
             results.append(doc)
         except Exception as e:
             errors.append(f"{file.filename}: {str(e)}")
@@ -52,14 +57,23 @@ async def upload_documents(files: list[UploadFile] = File(...), db: Session = De
 
 
 @router.get("", response_model=list[DocumentOut])
-def list_documents(db: Session = Depends(get_db)):
-    return db.query(Document).order_by(Document.uploaded_at.desc()).all()
+def list_documents(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return (
+        db.query(Document)
+        .filter(Document.user_id == current_user.id)
+        .order_by(Document.uploaded_at.desc())
+        .all()
+    )
 
 
 @router.post("/compare")
-def compare_two_documents(payload: CompareRequest, db: Session = Depends(get_db)):
-    doc_a = db.query(Document).filter(Document.id == payload.document_id_a).first()
-    doc_b = db.query(Document).filter(Document.id == payload.document_id_b).first()
+def compare_two_documents(
+    payload: CompareRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    doc_a = db.query(Document).filter(Document.id == payload.document_id_a, Document.user_id == current_user.id).first()
+    doc_b = db.query(Document).filter(Document.id == payload.document_id_b, Document.user_id == current_user.id).first()
 
     if not doc_a or not doc_b:
         raise HTTPException(status_code=404, detail="One or both documents not found")
@@ -73,8 +87,12 @@ def compare_two_documents(payload: CompareRequest, db: Session = Depends(get_db)
 
 
 @router.post("/{document_id}/summary")
-def summarize_single_document(document_id: str, db: Session = Depends(get_db)):
-    doc = db.query(Document).filter(Document.id == document_id).first()
+def summarize_single_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    doc = db.query(Document).filter(Document.id == document_id, Document.user_id == current_user.id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
 
@@ -87,8 +105,12 @@ def summarize_single_document(document_id: str, db: Session = Depends(get_db)):
 
 
 @router.delete("/{document_id}")
-def remove_document(document_id: str, db: Session = Depends(get_db)):
-    doc = db.query(Document).filter(Document.id == document_id).first()
+def remove_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    doc = db.query(Document).filter(Document.id == document_id, Document.user_id == current_user.id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
     delete_document(db, doc)
@@ -96,8 +118,12 @@ def remove_document(document_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{document_id}/file")
-def get_document_file(document_id: str, db: Session = Depends(get_db)):
-    doc = db.query(Document).filter(Document.id == document_id).first()
+def get_document_file(
+    document_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    doc = db.query(Document).filter(Document.id == document_id, Document.user_id == current_user.id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
     file_path = Path(doc.stored_path)

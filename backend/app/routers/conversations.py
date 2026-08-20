@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.db.models import Conversation, Message
+from app.db.models import Conversation, Message, User
 from app.schemas.conversation import ConversationOut, ConversationDetailOut, MessageOut
+from app.dependencies import get_current_user
 
 router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 
@@ -17,8 +18,13 @@ def _parse_document_ids(raw: str) -> list[str]:
 
 
 @router.get("", response_model=list[ConversationOut])
-def list_conversations(db: Session = Depends(get_db)):
-    conversations = db.query(Conversation).order_by(Conversation.updated_at.desc()).all()
+def list_conversations(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    conversations = (
+        db.query(Conversation)
+        .filter(Conversation.user_id == current_user.id)
+        .order_by(Conversation.updated_at.desc())
+        .all()
+    )
     return [
         ConversationOut(
             id=c.id,
@@ -32,8 +38,16 @@ def list_conversations(db: Session = Depends(get_db)):
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetailOut)
-def get_conversation(conversation_id: str, db: Session = Depends(get_db)):
-    convo = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+def get_conversation(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    convo = (
+        db.query(Conversation)
+        .filter(Conversation.id == conversation_id, Conversation.user_id == current_user.id)
+        .first()
+    )
     if not convo:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
@@ -51,13 +65,7 @@ def get_conversation(conversation_id: str, db: Session = Depends(get_db)):
         except json.JSONDecodeError:
             sources = []
         message_outs.append(
-            MessageOut(
-                id=m.id,
-                role=m.role,
-                content=m.content,
-                sources=sources,
-                created_at=m.created_at,
-            )
+            MessageOut(id=m.id, role=m.role, content=m.content, sources=sources, created_at=m.created_at)
         )
 
     return ConversationDetailOut(
@@ -71,8 +79,16 @@ def get_conversation(conversation_id: str, db: Session = Depends(get_db)):
 
 
 @router.delete("/{conversation_id}")
-def delete_conversation(conversation_id: str, db: Session = Depends(get_db)):
-    convo = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+def delete_conversation(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    convo = (
+        db.query(Conversation)
+        .filter(Conversation.id == conversation_id, Conversation.user_id == current_user.id)
+        .first()
+    )
     if not convo:
         raise HTTPException(status_code=404, detail="Conversation not found")
     db.delete(convo)
