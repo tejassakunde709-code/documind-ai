@@ -81,7 +81,7 @@ export default function ChatPanel({
   }
 
   return (
-    <main className="flex-1 flex flex-col min-w-0 bg-surface-container-low">
+    <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-surface-container-low">
       <header className="h-14 md:h-16 flex-shrink-0 border-b border-outline-variant bg-surface-bright flex items-center justify-between px-3 md:px-container-padding shadow-sm gap-2">
         <div className="flex items-center gap-1 md:gap-2 min-w-0">
           {/* Mobile-only: opens the document drawer */}
@@ -134,7 +134,7 @@ export default function ChatPanel({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-container-padding flex flex-col gap-stack-lg max-w-3xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto min-h-0 p-container-padding flex flex-col gap-stack-lg max-w-3xl mx-auto w-full">
         {messages.length === 0 && (
           <div className="flex-1 flex flex-col items-center justify-center text-center">
             <span className="material-symbols-outlined text-[80px] text-primary/30 mb-stack-md">auto_awesome</span>
