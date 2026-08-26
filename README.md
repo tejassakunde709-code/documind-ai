@@ -19,7 +19,7 @@ A full-stack RAG (Retrieval-Augmented Generation) document assistant. Upload PDF
 * Python 3.13, FastAPI, Uvicorn
 * SQLAlchemy + SQLite (dev)
 * ChromaDB (persistent local vector store)
-* Google Gemini via `langchain-google-genai` — `gemini-3.1-flash-lite` (chat), `models/gemini-embedding-001` (embeddings)
+* Google Gemini via "langchain-google-genai" — "gemini-3.1-flash-lite" (chat), "models/gemini-embedding-001" (embeddings)
 * PyMuPDF for text extraction + Tesseract OCR fallback
 * `tenacity` for retry/backoff around every Gemini API call
 
@@ -27,11 +27,11 @@ A full-stack RAG (Retrieval-Augmented Generation) document assistant. Upload PDF
 
 * React + TypeScript + Vite
 * Tailwind CSS
-* `react-markdown` + `remark-gfm` for rendering chat responses
+* "react-markdown" + "remark-gfm" for rendering chat responses
 
 ## Project Structure
 
-```
+
 backend/
  └── app/
       ├── main.py               # FastAPI app, CORS, router registration
@@ -46,12 +46,12 @@ backend/
       │    ├── chat.py           # POST /api/chat
       │    └── conversations.py  # list/get/delete history
       └── services/
-           ├── pdf\_service.py       # extraction + OCR fallback + chunking
-           ├── vector\_store.py      # Chroma embed/upsert/query
-           ├── document\_service.py  # upload orchestration, dedup by hash
-           ├── chat\_service.py      # RAG retrieval + prompt + LLM call
-           ├── summary\_service.py   # map-reduce summarization
-           └── compare\_service.py   # two-document structured comparison
+           ├── pdf\\\_service.py       # extraction + OCR fallback + chunking
+           ├── vector\\\_store.py      # Chroma embed/upsert/query
+           ├── document\\\_service.py  # upload orchestration, dedup by hash
+           ├── chat\\\_service.py      # RAG retrieval + prompt + LLM call
+           ├── summary\\\_service.py   # map-reduce summarization
+           └── compare\\\_service.py   # two-document structured comparison
 
 frontend/
  └── src/
@@ -66,7 +66,7 @@ frontend/
            ├── SummaryModal.tsx
            ├── CompareView.tsx
            └── LoginScreen.tsx
-```
+---
 
 ## Getting Started
 
@@ -78,55 +78,58 @@ frontend/
 
 ### Backend setup
 
-```bash
+\-->bash
 cd backend
 python -m venv venv
-source venv/bin/activate   # on Windows: venv\\Scripts\\activate
+source venv/bin/activate   # on Windows: venv\\\\Scripts\\\\activate
 pip install -r requirements.txt
-```
 
-Create a `.env` file in `backend/`:
+\---
 
-```
-GEMINI\_API\_KEY=your\_api\_key\_here
-DATABASE\_URL=sqlite:///./documind.db
-SECRET\_KEY=your\_jwt\_secret\_here
-```
+Create a ".env" file in "backend/":
+
+\---
+GEMINI\\\_API\\\_KEY=your\\\_api\\\_key\\\_here
+DATABASE\\\_URL=sqlite:///./documind.db
+SECRET\\\_KEY=your\\\_jwt\\\_secret\\\_here
+
+
+\---
 
 Run the server:
 
-```bash
+\-->bash
 uvicorn app.main:app --reload
-```
+---
 
-Backend runs at `http://localhost:8000`.
+Backend runs at 'http://localhost:8000'.
 
 ### Frontend setup
 
-```bash
+bash
 cd frontend
 npm install
 npm run dev
-```
+---
 
-Frontend runs at `http://localhost:5173`.
+Frontend runs at "http://localhost:5173".
 
 ## API Endpoints
 
 |Method|Endpoint|Description|
 |-|-|-|
-|POST|`/api/auth/signup`|Create an account|
-|POST|`/api/auth/login`|Log in, returns access token|
-|GET|`/api/auth/me`|Get current user|
-|POST|`/api/documents/upload`|Upload one or more PDFs|
-|GET|`/api/documents`|List uploaded documents|
-|DELETE|`/api/documents/{id}`|Delete a document|
-|GET|`/api/documents/{id}/file`|Serve the PDF (inline)|
-|POST|`/api/documents/{id}/summary`|Generate a summary|
-|POST|`/api/documents/compare`|Compare two documents|
-|POST|`/api/chat`|Send a chat message|
-|GET|`/api/conversations`|List conversation history|
-|DELETE|`/api/conversations/{id}`|Delete a conversation|
+|POST|/api/auth/signup|Create an account|
+|POST|/api/auth/login|Log in, returns access token|
+|GET|/api/auth/me|Get current user|
+|POST|/api/documents/upload|Upload one or more PDFs|
+|GET|/api/documents|List uploaded documents|
+|DELETE|/api/documents/{id}|Delete a document|
+|GET|/api/documents/{id}/file|Serve the PDF (inline)|
+|POST|/api/documents/{id}/summary|Generate a summary|
+|POST|/api/documents/compare|Compare two documents|
+|POST|/api/chat|Send a chat message|
+|GET|/api/conversations|List conversation history|
+|DELETE|/api/conversations/{id}|Delete a conversation|
 
 ## Known Limitations / Roadmap
 
@@ -138,5 +141,27 @@ Frontend runs at `http://localhost:5173`.
 
 ## License
 
-This project is for personal/educational use. Add a license of your choice here (MIT, Apache 2.0, etc.) if you plan to open-source it.
+MIT License
+
+
+
+Copyright (c) 2026 Tejas
+
+
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights
+
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+
+SOFTWARE.
 
